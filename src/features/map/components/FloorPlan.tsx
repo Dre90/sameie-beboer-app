@@ -90,7 +90,7 @@ export function FloorPlan({
               data-townhouse={isTownhouse}
               data-tone={tone}
               data-dimmed={isDimmed}
-              opacity={isDimmed ? 0.25 : undefined}
+              fillOpacity={isDimmed ? 0.25 : undefined}
               className={cn(
                 "cursor-pointer fill-secondary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[tone=done]:fill-map-done data-[tone=home]:fill-map-home data-[tone=consent]:fill-map-consent data-[tone=unanswered]:fill-[url(#map-unanswered-stripes)]",
                 tone === "self_service" && "fill-map-self-service",
@@ -110,7 +110,6 @@ export function FloorPlan({
                 r={6}
                 aria-hidden="true"
                 data-comment-marker={id}
-                opacity={isDimmed ? 0.25 : undefined}
                 className="pointer-events-none fill-foreground stroke-background"
                 strokeWidth={2}
               />

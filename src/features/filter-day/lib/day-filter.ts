@@ -17,6 +17,7 @@ export function resolveDayFilter(
   eventDates: readonly string[],
   today: string,
 ): DayFilter {
+  if (eventDates.length === 0) return ALL_DAYS;
   if (chosen === ALL_DAYS || chosen === NO_DAY) return chosen;
   if (chosen && eventDates.includes(chosen)) return chosen;
   return eventDates.includes(today) ? today : ALL_DAYS;

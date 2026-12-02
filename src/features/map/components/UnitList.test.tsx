@@ -67,12 +67,13 @@ test("fades units outside the day filter but keeps them selectable", async () =>
     />,
   );
   const dimmed = screen.getByRole("button", { name: "A11, ikke i valgt dag" });
-  expect(dimmed).toHaveClass("opacity-40");
+  expect(dimmed).toHaveClass("bg-secondary", "text-secondary-foreground");
+  expect(dimmed).not.toHaveClass("opacity-40");
   expect(within(dimmed).getByText(", ikke i valgt dag")).toHaveClass("sr-only");
   expect(screen.getByRole("button", { name: "A12, ikke i valgt dag" })).not.toHaveClass(
     "opacity-40",
   );
-  expect(screen.getByRole("button", { name: "A13" })).not.toHaveClass("opacity-40");
+  expect(screen.getByRole("button", { name: "A13" })).not.toHaveClass("bg-secondary");
   await userEvent.click(dimmed);
   expect(onSelect).toHaveBeenCalledWith("A11");
 });

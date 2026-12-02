@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarDaysIcon, SaveIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,7 +20,19 @@ export function PreferredDays({
   disabled: boolean;
   onSave: (operation: () => Promise<{ unit: UnitStatus }>) => Promise<void>;
 }) {
-  const [days, setDays] = useState<string[]>(unit.preferred_days);
+  const validDays = (values: readonly string[]) =>
+    values.filter((day) => eventDates.includes(day)).sort();
+  const [days, setDays] = useState<string[]>(() => validDays(unit.preferred_days));
+  const previousSavedDays = useRef(validDays(unit.preferred_days));
+  useEffect(() => {
+    const savedDays = validDays(unit.preferred_days);
+    setDays((current) =>
+      current.join() === previousSavedDays.current.join()
+        ? savedDays
+        : current.filter((day) => eventDates.includes(day)).sort(),
+    );
+    previousSavedDays.current = savedDays;
+  }, [eventDates, unit.preferred_days]);
   if (!eventDates.length) return null;
   const saved = formatDays(unit.preferred_days) || "Ikke valgt";
 

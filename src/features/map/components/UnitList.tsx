@@ -72,7 +72,7 @@ export function UnitList({
                   return (
                     <li key={u.id}>
                       <Button
-                        variant={isSelected ? "default" : "outline"}
+                        variant={isSelected ? "default" : isDimmed ? "secondary" : "outline"}
                         size="lg"
                         onClick={() => onSelect(u.id)}
                         aria-pressed={isSelected}
@@ -84,9 +84,9 @@ export function UnitList({
                         className={cn(
                           "w-full",
                           !isSelected &&
+                            !isDimmed &&
                             "hover:border-primary hover:bg-primary/15 hover:text-foreground",
                           !onCurrentFloor && "border-dashed",
-                          isDimmed && !isSelected && "opacity-40",
                         )}
                         data-dimmed={isDimmed}
                       >

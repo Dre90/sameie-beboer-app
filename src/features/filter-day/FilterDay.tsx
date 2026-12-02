@@ -207,7 +207,7 @@ export function FilterDay() {
                     <>
                       <ResponseInstruction unit={status} />
                       <PreferredDays
-                        key={`days:${status.id}:${status.preferred_days.join()}`}
+                        key={`days:${status.id}`}
                         unit={status}
                         eventDates={eventDates}
                         isBoard={isBoard}

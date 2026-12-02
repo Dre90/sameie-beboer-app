@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -24,6 +24,8 @@ vi.mock("@/lib/filter-api", () => ({
 }));
 let units: UnitStatus[];
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 8, 15, 8, 0));
   vi.resetAllMocks();
   role = "board";
   units = allUnits.map((unit) => ({
@@ -42,6 +44,7 @@ beforeEach(() => {
     fetchedAt: "2026-09-15T12:00:00Z",
   }));
 });
+afterEach(() => vi.useRealTimers());
 async function select(id = "B24", name = id) {
   await userEvent.click((await screen.findAllByRole("button", { name }))[0]);
   return within(await screen.findByTestId(`unit-panel-${id}`));
@@ -464,34 +467,33 @@ test("day filter fades units for other days and counts the matching ones", async
   );
   expect(
     within(map).getByRole("button", { name: "Leilighet A11, Mangler svar, ikke i valgt dag" }),
-  ).toHaveAttribute("opacity", "0.25");
+  ).toHaveAttribute("fill-opacity", "0.25");
   const list = screen.getByRole("complementary", { name: "Leilighetsliste" });
   expect(within(list).getByRole("button", { name: "A11, ikke i valgt dag" })).toHaveClass(
+    "bg-secondary",
+    "text-secondary-foreground",
+  );
+  expect(within(list).getByRole("button", { name: "A11, ikke i valgt dag" })).not.toHaveClass(
     "opacity-40",
   );
-  expect(within(list).getByRole("button", { name: "A12" })).not.toHaveClass("opacity-40");
+  expect(within(list).getByRole("button", { name: "A12" })).not.toHaveClass("bg-secondary");
 
   await userEvent.click(within(filter).getByRole("button", { name: "Ikke valgt" }));
   expect(screen.getByTestId("day-filter-count")).toHaveTextContent("45 leiligheter");
   expect(within(list).getByRole("button", { name: "A12, ikke i valgt dag" })).toBeInTheDocument();
-  expect(within(list).getByRole("button", { name: "B23" })).not.toHaveClass("opacity-40");
+  expect(within(list).getByRole("button", { name: "B23" })).not.toHaveClass("bg-secondary");
 });
 
 test("day filter starts on today when today is one of the days", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 16, 8, 0));
-  try {
-    withComments("A11", { preferred_days: ["2026-12-16"] });
-    render(<FilterDay />);
-    const filter = await screen.findByRole("group", { name: "Vis dag" });
-    expect(within(filter).getByRole("button", { name: "Ons 16. des" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByTestId("day-filter-count")).toHaveTextContent("1 leiligheter");
-  } finally {
-    vi.useRealTimers();
-  }
+  withComments("A11", { preferred_days: ["2026-12-16"] });
+  render(<FilterDay />);
+  const filter = await screen.findByRole("group", { name: "Vis dag" });
+  expect(within(filter).getByRole("button", { name: "Ons 16. des" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByTestId("day-filter-count")).toHaveTextContent("1 leiligheter");
 });
 
 test("board saves preferred days explicitly", async () => {
@@ -521,6 +523,78 @@ test("board saves preferred days explicitly", async () => {
     }),
   ).toBeChecked();
   expect(screen.getByRole("button", { name: "Lagre dager" })).toBeDisabled();
+});
+
+test("a preferred-day draft survives a conflict and refresh", async () => {
+  vi.mocked(filterApi.setPreferredDays)
+    .mockRejectedValueOnce(new ApiError(409, {}, "Conflict"))
+    .mockImplementation((unit, days) => storeUpdate(unit, { preferred_days: days }));
+  withComments("B24", { preferred_days: ["2026-12-15"] });
+  render(<FilterDay />);
+  await select();
+  const days = screen.getByRole("group", { name: "Ønsket dag" });
+  await userEvent.click(within(days).getByRole("checkbox", { name: "Tir 15. des" }));
+  await userEvent.click(within(days).getByRole("checkbox", { name: "Man 14. des" }));
+  units = units.map((unit) =>
+    unit.id === "B24" ? { ...unit, preferred_days: ["2026-12-16"], version: 1 } : unit,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Lagre dager" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("En annen har endret");
+
+  await userEvent.click(
+    within(screen.getByRole("dialog", { name: "Leilighet B24" })).getByRole("button", {
+      name: "Hent ny status",
+    }),
+  );
+  expect(within(days).getByRole("checkbox", { name: "Man 14. des" })).toBeChecked();
+  expect(within(days).getByRole("checkbox", { name: "Tir 15. des" })).not.toBeChecked();
+  expect(within(days).getByRole("checkbox", { name: "Ons 16. des" })).not.toBeChecked();
+  expect(screen.getByRole("button", { name: "Lagre dager" })).toBeEnabled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Lagre dager" }));
+  expect(filterApi.setPreferredDays).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: "B24", version: 1 }),
+    ["2026-12-14"],
+  );
+  expect(await screen.findByRole("status")).toHaveTextContent("B24: Lagret");
+});
+
+test("board can remove a preferred day after its event date is removed", async () => {
+  vi.mocked(filterApi.setPreferredDays)
+    .mockRejectedValueOnce(new ApiError(409, {}, "Conflict"))
+    .mockImplementation((unit, days) => storeUpdate(unit, { preferred_days: days }));
+  let eventDates = ["2026-12-14", "2026-12-15", "2026-12-16"];
+  withComments("B24", { preferred_days: ["2026-12-14", "2026-12-15"] });
+  vi.mocked(filterApi.overview).mockImplementation(async () => ({
+    units,
+    eventDates,
+    fetchedAt: "2026-09-15T12:00:00Z",
+  }));
+  render(<FilterDay />);
+  await select();
+  const days = screen.getByRole("group", { name: "Ønsket dag" });
+  expect(within(days).getByRole("checkbox", { name: "Tir 15. des" })).toBeChecked();
+  await userEvent.click(within(days).getByRole("checkbox", { name: "Ons 16. des" }));
+  await userEvent.click(screen.getByRole("button", { name: "Lagre dager" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("En annen har endret");
+
+  eventDates = ["2026-12-14", "2026-12-16"];
+  await userEvent.click(
+    within(screen.getByRole("dialog", { name: "Leilighet B24" })).getByRole("button", {
+      name: "Hent ny status",
+    }),
+  );
+  expect(within(days).queryByRole("checkbox", { name: "Tir 15. des" })).not.toBeInTheDocument();
+  expect(within(days).getByRole("checkbox", { name: "Man 14. des" })).toBeChecked();
+  expect(within(days).getByRole("checkbox", { name: "Ons 16. des" })).toBeChecked();
+  const save = screen.getByRole("button", { name: "Lagre dager" });
+  expect(save).toBeEnabled();
+  await userEvent.click(save);
+  expect(filterApi.setPreferredDays).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "B24", version: 0 }),
+    ["2026-12-14", "2026-12-16"],
+  );
+  expect(await screen.findByRole("status")).toHaveTextContent("B24: Lagret");
 });
 
 test("craftsman only reads the preferred days", async () => {

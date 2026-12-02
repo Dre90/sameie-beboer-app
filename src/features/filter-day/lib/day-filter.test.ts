@@ -25,6 +25,7 @@ test("keeps a valid choice, else defaults to today on an event day, else all", (
   expect(resolveDayFilter("2026-12-16", days, "2026-12-15")).toBe("2026-12-16");
   expect(resolveDayFilter("2026-12-20", days, "2026-12-01")).toBe(ALL_DAYS);
   expect(resolveDayFilter(null, [], "2026-12-15")).toBe(ALL_DAYS);
+  expect(resolveDayFilter(NO_DAY, [], "2026-12-15")).toBe(ALL_DAYS);
 });
 
 test("matches units by chosen day, missing day or all", () => {

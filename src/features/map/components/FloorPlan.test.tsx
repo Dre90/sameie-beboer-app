@@ -204,7 +204,7 @@ test("fades units outside the day filter with their comment marker", () => {
     <FloorPlan
       geometry={floor1Geometry}
       floor={1}
-      selectedId={null}
+      selectedId="A11"
       onSelect={onSelect}
       commentedUnitIds={new Set(["A11"])}
       dimmedUnitIds={new Set(["A11"])}
@@ -213,11 +213,13 @@ test("fades units outside the day filter with their comment marker", () => {
   const dimmed = screen.getByRole("button", {
     name: "Leilighet A11, Status ikke tilgjengelig, har kommentar, ikke i valgt dag",
   });
-  expect(dimmed).toHaveAttribute("opacity", "0.25");
+  expect(dimmed).toHaveAttribute("fill-opacity", "0.25");
+  expect(dimmed).not.toHaveAttribute("opacity");
+  expect(dimmed).toHaveClass("stroke-foreground", "focus-visible:outline-2");
   expect(dimmed).toHaveAttribute("data-dimmed", "true");
-  expect(container.querySelector('[data-comment-marker="A11"]')).toHaveAttribute("opacity", "0.25");
+  expect(container.querySelector('[data-comment-marker="A11"]')).not.toHaveAttribute("opacity");
   const other = screen.getByRole("button", { name: "Leilighet A12, Status ikke tilgjengelig" });
-  expect(other).not.toHaveAttribute("opacity");
+  expect(other).not.toHaveAttribute("fill-opacity");
   fireEvent.click(dimmed);
   expect(onSelect).toHaveBeenCalledWith("A11");
 });
