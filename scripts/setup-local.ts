@@ -28,7 +28,7 @@ writeFileSync(
     `BOARD_PASSWORD_HASH='${boardHash}'`,
     `CRAFTSMAN_PASSWORD_HASH='${craftsmanHash}'`,
     `CRAFTSMAN_ACCESS_UNTIL=${until}`,
-    "FILTER_EVENT_DATE=",
+    "FILTER_EVENT_DATES=",
     "",
   ].join("\n"),
   { mode: 0o600, flag: "wx" },

@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { UnitList } from "./UnitList";
@@ -54,4 +54,25 @@ test("marks units with a comment by icon and screen reader text", () => {
 test("marks the selected unit as pressed", () => {
   render(<UnitList selectedId="A11" onSelect={noop} currentFloor={1} />);
   expect(screen.getByRole("button", { name: "A11", pressed: true })).toBeInTheDocument();
+});
+
+test("fades units outside the day filter but keeps them selectable", async () => {
+  const onSelect = vi.fn();
+  render(
+    <UnitList
+      selectedId="A12"
+      onSelect={onSelect}
+      currentFloor={1}
+      dimmedUnitIds={new Set(["A11", "A12"])}
+    />,
+  );
+  const dimmed = screen.getByRole("button", { name: "A11, ikke i valgt dag" });
+  expect(dimmed).toHaveClass("opacity-40");
+  expect(within(dimmed).getByText(", ikke i valgt dag")).toHaveClass("sr-only");
+  expect(screen.getByRole("button", { name: "A12, ikke i valgt dag" })).not.toHaveClass(
+    "opacity-40",
+  );
+  expect(screen.getByRole("button", { name: "A13" })).not.toHaveClass("opacity-40");
+  await userEvent.click(dimmed);
+  expect(onSelect).toHaveBeenCalledWith("A11");
 });

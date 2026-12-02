@@ -197,3 +197,27 @@ test("map has no automated accessibility violations", async () => {
   const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
   expect(results.violations).toEqual([]);
 });
+
+test("fades units outside the day filter with their comment marker", () => {
+  const onSelect = vi.fn();
+  const { container } = render(
+    <FloorPlan
+      geometry={floor1Geometry}
+      floor={1}
+      selectedId={null}
+      onSelect={onSelect}
+      commentedUnitIds={new Set(["A11"])}
+      dimmedUnitIds={new Set(["A11"])}
+    />,
+  );
+  const dimmed = screen.getByRole("button", {
+    name: "Leilighet A11, Status ikke tilgjengelig, har kommentar, ikke i valgt dag",
+  });
+  expect(dimmed).toHaveAttribute("opacity", "0.25");
+  expect(dimmed).toHaveAttribute("data-dimmed", "true");
+  expect(container.querySelector('[data-comment-marker="A11"]')).toHaveAttribute("opacity", "0.25");
+  const other = screen.getByRole("button", { name: "Leilighet A12, Status ikke tilgjengelig" });
+  expect(other).not.toHaveAttribute("opacity");
+  fireEvent.click(dimmed);
+  expect(onSelect).toHaveBeenCalledWith("A11");
+});

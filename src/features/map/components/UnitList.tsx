@@ -19,11 +19,14 @@ export function UnitList({
   onSelect,
   currentFloor,
   commentedUnitIds,
+  dimmedUnitIds,
 }: {
   selectedId: string | null;
   onSelect: (id: string) => void;
   currentFloor: Floor;
   commentedUnitIds?: ReadonlySet<string>;
+  /** Units outside the active filter; shown faded but still selectable. */
+  dimmedUnitIds?: ReadonlySet<string>;
 }) {
   const [query, setQuery] = useState("");
 
@@ -65,6 +68,7 @@ export function UnitList({
                   const onCurrentFloor =
                     u.building === "C" || ("floor" in u && u.floor === currentFloor);
                   const isSelected = u.id === selectedId;
+                  const isDimmed = dimmedUnitIds?.has(u.id) ?? false;
                   return (
                     <li key={u.id}>
                       <Button
@@ -82,7 +86,9 @@ export function UnitList({
                           !isSelected &&
                             "hover:border-primary hover:bg-primary/15 hover:text-foreground",
                           !onCurrentFloor && "border-dashed",
+                          isDimmed && !isSelected && "opacity-40",
                         )}
+                        data-dimmed={isDimmed}
                       >
                         {u.label}
                         {isLargeUnit(u.id) && <span className="sr-only">, stor leilighet</span>}
@@ -92,6 +98,7 @@ export function UnitList({
                             <span className="sr-only">, har kommentar</span>
                           </>
                         )}
+                        {isDimmed && <span className="sr-only">, ikke i valgt dag</span>}
                       </Button>
                     </li>
                   );

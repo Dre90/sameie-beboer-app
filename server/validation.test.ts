@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { validateUpdate } from "./validation";
+import { validatePreferredDays, validateUpdate } from "./validation";
 
 test("accepts independent response and completion changes", () => {
   expect(validateUpdate("B24", "response", { response: "consent", version: 0 })).toEqual({
@@ -66,4 +66,34 @@ test("rejects comments that are not plain text within the limit", () => {
   ]) {
     expect(() => validateUpdate("B24", "board_comment", body), JSON.stringify(body)).toThrow();
   }
+});
+
+test("accepts unique configured days, sorted, and an empty selection", () => {
+  const allowed = ["2026-12-14", "2026-12-15", "2026-12-16"];
+  expect(
+    validatePreferredDays(
+      "B24",
+      { preferred_days: ["2026-12-16", "2026-12-14"], version: 4 },
+      allowed,
+    ),
+  ).toEqual({ value: ["2026-12-14", "2026-12-16"], version: 4 });
+  expect(validatePreferredDays("C1", { preferred_days: [], version: 0 }, allowed)).toEqual({
+    value: [],
+    version: 0,
+  });
+  expect(() => validatePreferredDays("B99", { preferred_days: [], version: 0 }, allowed)).toThrow();
+  for (const body of [
+    { preferred_days: "2026-12-14", version: 0 },
+    { preferred_days: ["2026-12-17"], version: 0 },
+    { preferred_days: ["2026-12-14", "2026-12-14"], version: 0 },
+    { preferred_days: [null], version: 0 },
+    { preferred_days: [], version: -1 },
+    { preferred_days: [], version: 0, response: "home" },
+    { preferred_days: [] },
+  ]) {
+    expect(() => validatePreferredDays("B24", body, allowed), JSON.stringify(body)).toThrow();
+  }
+  expect(() =>
+    validatePreferredDays("B24", { preferred_days: ["2026-12-14"], version: 0 }, []),
+  ).toThrow();
 });

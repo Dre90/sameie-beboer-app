@@ -3,17 +3,23 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { getCookie, setCookie } from "hono/cookie";
 import { stringify } from "csv-stringify/sync";
-import { completionLabels, isCommentField, responseLabels } from "../src/lib/filter-types";
+import {
+  completionLabels,
+  formatDays,
+  isCommentField,
+  responseLabels,
+} from "../src/lib/filter-types";
 import type { Role } from "../src/lib/filter-types";
 import { digest, verifyPassword } from "./password";
 import type { Store } from "./store";
-import { validateUpdate } from "./validation";
+import { validatePreferredDays, validateUpdate } from "./validation";
 
 export type Settings = {
   boardHash: string;
   craftsmanHash: string;
   craftsmanAccessUntil: string;
-  eventDate: string;
+  /** Sorted ISO dates residents could choose from. */
+  eventDates: string[];
   local: boolean;
 };
 
@@ -139,7 +145,7 @@ app.post("/api/logout", async (context) => {
 app.get("/api/units", async (context) =>
   context.json({
     units: await context.env.store.list(),
-    eventDate: context.env.settings.eventDate || null,
+    eventDates: context.env.settings.eventDates,
     fetchedAt: new Date().toISOString(),
   }),
 );
@@ -152,9 +158,9 @@ app.get("/api/export", async (context) => {
   const exportedAt = new Date().toISOString();
   const csv = stringify(
     units.map((unit) => ({
-      Filterbyttedato: context.env.settings.eventDate,
       Eksportert: exportedAt,
       Leilighet: unit.id,
+      ØnsketDag: formatDays(unit.preferred_days),
       Beboersvar: responseLabels[unit.response],
       Utførelse: completionLabels[unit.completion],
       SistEndret: unit.updated_at,
@@ -166,6 +172,29 @@ app.get("/api/export", async (context) => {
   context.header("Content-Type", "text/csv; charset=utf-8");
   context.header("Content-Disposition", 'attachment; filename="filterbytte.csv"');
   return context.body(csv);
+});
+
+app.patch("/api/units/:id/preferred_days", async (context) => {
+  if (context.get("role") !== "board") {
+    throw new HTTPException(403, { message: "Bare styret kan endre ønsket dag" });
+  }
+  const body = await readBody(context.req.raw);
+  let update;
+  try {
+    update = validatePreferredDays(context.req.param("id"), body, context.env.settings.eventDates);
+  } catch {
+    throw new HTTPException(400, { message: "Ugyldig leilighet, dag eller versjon" });
+  }
+  const unit = await context.env.store.setPreferredDays(
+    context.req.param("id"),
+    update.value,
+    update.version,
+  );
+  if (!unit)
+    throw new HTTPException(409, {
+      message: "Leiligheten er endret av en annen. Hent ny status før du lagrer.",
+    });
+  return context.json({ unit });
 });
 
 app.patch("/api/units/:id/:field", async (context) => {

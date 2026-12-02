@@ -3,7 +3,11 @@ import {
   COMMENT_MAX_LENGTH,
   commentError,
   commentLength,
+  formatDay,
+  formatDays,
   isCommentField,
+  isIsoDate,
+  parseEventDates,
   normalizeComment,
 } from "./filter-types";
 
@@ -61,4 +65,30 @@ test("recognizes only the two comment fields", () => {
   for (const field of ["response", "completion", "comment", "__proto__", ""]) {
     expect(isCommentField(field)).toBe(false);
   }
+});
+
+test("parses configured event dates into unique, valid, sorted ISO dates", () => {
+  expect(parseEventDates("2026-12-16, 2026-12-14,2026-12-15,2026-12-14")).toEqual([
+    "2026-12-14",
+    "2026-12-15",
+    "2026-12-16",
+  ]);
+  expect(parseEventDates("")).toEqual([]);
+  expect(parseEventDates("2026-02-30,14.12.2026,2026-1-5,x,2026-12-14")).toEqual(["2026-12-14"]);
+  expect(
+    parseEventDates(
+      "2026-12-01,2026-12-02,2026-12-03,2026-12-04,2026-12-05,2026-12-06,2026-12-07,2026-12-08",
+    ),
+  ).toHaveLength(7);
+  expect(isIsoDate("2026-12-14")).toBe(true);
+  expect(isIsoDate("2026-13-01")).toBe(false);
+});
+
+test("formats days as short Norwegian weekday and date", () => {
+  expect(formatDay("2026-12-14")).toBe("Man 14. des");
+  expect(formatDay("2026-12-15")).toBe("Tir 15. des");
+  expect(formatDay("2026-12-16")).toBe("Ons 16. des");
+  expect(formatDay("2027-01-03")).toBe("Søn 3. jan");
+  expect(formatDays(["2026-12-14", "2026-12-16"])).toBe("Man 14. des, Ons 16. des");
+  expect(formatDays([])).toBe("");
 });

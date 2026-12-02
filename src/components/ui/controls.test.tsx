@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Badge } from "./badge";
 import { Button } from "./button";
+import { Checkbox } from "./checkbox";
 import { Input } from "./input";
 import { Textarea } from "./textarea";
 import { Toggle } from "./toggle";
@@ -29,6 +30,11 @@ test("outline buttons and outline or secondary chips get a visible edge", () => 
   expectControlBorder(screen.getByText("Hjemme"));
   expectControlBorder(screen.getByText("Ikke utført"));
   expect(screen.getByText("Utført")).toHaveClass("border-transparent", "bg-primary");
+});
+
+test("checkboxes get a visible edge before they are checked", () => {
+  render(<Checkbox aria-label="Man 14. des" />);
+  expectControlBorder(screen.getByRole("checkbox", { name: "Man 14. des" }));
 });
 
 test("text fields get a visible edge that focus and errors still override", () => {

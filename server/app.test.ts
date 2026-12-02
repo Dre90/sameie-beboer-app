@@ -45,7 +45,7 @@ beforeAll(async () => {
     boardHash: await hashPassword("test-board-password"),
     craftsmanHash: await hashPassword("test-craftsman-password"),
     craftsmanAccessUntil: "2099-01-01T00:00:00Z",
-    eventDate: "2026-10-01",
+    eventDates: ["2026-12-14", "2026-12-15", "2026-12-16"],
     local: false,
   };
 }, 30000);
@@ -53,7 +53,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await database.sql`TRUNCATE sessions, login_attempts`;
   await database.sql`UPDATE unit_status SET response = 'unanswered', completion = 'pending',
-    board_comment = '', craftsman_comment = '', version = 0`;
+    board_comment = '', craftsman_comment = '', preferred_days = '{}', version = 0`;
   await store.createSession(
     digest("a".repeat(64)),
     "board",
@@ -86,12 +86,17 @@ test("migration seeds exactly the 47 map units without personal data", async () 
     "completion",
     "craftsman_comment",
     "id",
+    "preferred_days",
     "response",
     "updated_at",
     "version",
   ]);
-  expect(body.units[0]).toMatchObject({ board_comment: "", craftsman_comment: "" });
-  expect(body.eventDate).toBe("2026-10-01");
+  expect(body.units[0]).toMatchObject({
+    board_comment: "",
+    craftsman_comment: "",
+    preferred_days: [],
+  });
+  expect(body.eventDates).toEqual(["2026-12-14", "2026-12-15", "2026-12-16"]);
   expect(body.units[0].updated_at).toBe(new Date(body.units[0].updated_at).toISOString());
   expect(result.headers.get("cache-control")).toContain("no-store");
 });
@@ -215,6 +220,41 @@ test("each role writes its own comment and the board can only clear the craftsma
   });
 });
 
+test("only the board sets preferred days, limited to the configured dates", async () => {
+  const patch = async (value: unknown, version: number, cookie = boardCookie) => {
+    const response = await request(
+      "/units/B24/preferred_days",
+      "PATCH",
+      { preferred_days: value, version },
+      cookie,
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  expect(await patch(["2026-12-14"], 0, craftsmanCookie)).toEqual({
+    status: 403,
+    body: { error: "Bare styret kan endre ønsket dag" },
+  });
+  const saved = await patch(["2026-12-16", "2026-12-14"], 0);
+  expect(saved.status).toBe(200);
+  expect(saved.body.unit).toMatchObject({
+    preferred_days: ["2026-12-14", "2026-12-16"],
+    response: "unanswered",
+    version: 1,
+  });
+  expect(saved.body.unit.updated_at).toBe(new Date(saved.body.unit.updated_at).toISOString());
+  for (const value of [["2026-12-17"], ["2026-12-14", "2026-12-14"], "2026-12-14", [14]]) {
+    const rejected = await patch(value, 1);
+    expect(rejected, JSON.stringify(value)).toEqual({
+      status: 400,
+      body: { error: "Ugyldig leilighet, dag eller versjon" },
+    });
+  }
+  expect((await patch(["2026-12-15"], 0)).status).toBe(409);
+  expect((await patch([], 1)).body.unit).toMatchObject({ preferred_days: [], version: 2 });
+  const units = (await (await request("/units", "GET", undefined, craftsmanCookie)).json()).units;
+  expect(units.find((unit: { id: string }) => unit.id === "B24").preferred_days).toEqual([]);
+});
+
 test("comments are validated by the API and limited by the database", async () => {
   const patch = (value: unknown, extra: Record<string, unknown> = {}) =>
     request(
@@ -323,17 +363,18 @@ test("password helpers reject malformed hashes", async () => {
   expect(await verifyPassword("password", "bad hash")).toBe(false);
 });
 
-test("only board can export fresh status with date and no personal fields", async () => {
+test("only board can export fresh status with preferred days and no personal fields", async () => {
   expect((await request("/export")).status).toBe(401);
   expect((await request("/export", "GET", undefined, craftsmanCookie)).status).toBe(403);
   await store.update("B24", "response", "consent", 0);
+  await store.setPreferredDays("B24", ["2026-12-14", "2026-12-15"], 1);
   const response = await request("/export", "GET", undefined, boardCookie);
   expect(response.headers.get("content-disposition")).toContain("attachment");
   expect(response.headers.get("cache-control")).toContain("no-store");
   const csv = await response.text();
-  expect(csv).toContain("Leilighet;Beboersvar;Utførelse;SistEndret");
-  expect(csv).toContain("B24;Samtykke;Ikke utført");
-  expect(csv).toContain("2026-10-01");
+  expect(csv).toContain("Leilighet;ØnsketDag;Beboersvar;Utførelse;SistEndret");
+  expect(csv).toContain("B24;Man 14. des, Tir 15. des;Samtykke;Ikke utført");
+  expect(csv).toContain("B23;;Mangler svar");
   expect(csv.trim().split("\n")).toHaveLength(48);
 });
 
@@ -381,10 +422,10 @@ test("malformed input and missing or ambiguous credentials fail closed", async (
   expect((await request("/unknown", "GET", undefined, boardCookie)).status).toBe(404);
 });
 
-test("local cookies work without HTTPS and missing date stays empty", async () => {
+test("local cookies work without HTTPS and missing dates stay empty", async () => {
   const env = {
     store,
-    settings: { ...settings, local: true, eventDate: "" },
+    settings: { ...settings, local: true, eventDates: [] },
     ip: "local",
   };
   const login = await app.request(
@@ -407,7 +448,7 @@ test("local cookies work without HTTPS and missing date stays empty", async () =
     { headers: { Cookie: cookie } },
     env,
   );
-  expect((await overview.json()).eventDate).toBeNull();
+  expect((await overview.json()).eventDates).toEqual([]);
 });
 
 test("database errors return no internal details", async () => {

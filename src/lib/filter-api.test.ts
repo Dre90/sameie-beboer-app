@@ -15,6 +15,7 @@ test("fetches overview and sends separate versioned status updates with cookies"
     completion: "pending",
     board_comment: "",
     craftsman_comment: "",
+    preferred_days: [],
     version: 3,
     updated_at: "2026-10-01T12:00:00Z",
   };
@@ -39,6 +40,15 @@ test("fetches overview and sends separate versioned status updates with cookies"
     expect.objectContaining({
       method: "PATCH",
       body: JSON.stringify({ completion: "performed", version: 3 }),
+    }),
+  );
+  fetch.mockResolvedValue(new Response("{}"));
+  await filterApi.setPreferredDays(unit, ["2026-12-14", "2026-12-16"]);
+  expect(fetch).toHaveBeenLastCalledWith(
+    "/api/units/B24/preferred_days",
+    expect.objectContaining({
+      method: "PATCH",
+      body: JSON.stringify({ preferred_days: ["2026-12-14", "2026-12-16"], version: 3 }),
     }),
   );
   for (const field of ["board_comment", "craftsman_comment"] as const) {

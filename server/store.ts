@@ -21,19 +21,19 @@ function updateField(
     case "response":
       return database.sql<StoredUnit>`UPDATE unit_status SET response = ${value}, version = version + 1, updated_at = now()
         WHERE id = ${id} AND version = ${version}
-        RETURNING id, response, completion, board_comment, craftsman_comment, version, updated_at`;
+        RETURNING id, response, completion, board_comment, craftsman_comment, preferred_days, version, updated_at`;
     case "completion":
       return database.sql<StoredUnit>`UPDATE unit_status SET completion = ${value}, version = version + 1, updated_at = now()
         WHERE id = ${id} AND version = ${version}
-        RETURNING id, response, completion, board_comment, craftsman_comment, version, updated_at`;
+        RETURNING id, response, completion, board_comment, craftsman_comment, preferred_days, version, updated_at`;
     case "board_comment":
       return database.sql<StoredUnit>`UPDATE unit_status SET board_comment = ${value}, version = version + 1, updated_at = now()
         WHERE id = ${id} AND version = ${version}
-        RETURNING id, response, completion, board_comment, craftsman_comment, version, updated_at`;
+        RETURNING id, response, completion, board_comment, craftsman_comment, preferred_days, version, updated_at`;
     case "craftsman_comment":
       return database.sql<StoredUnit>`UPDATE unit_status SET craftsman_comment = ${value}, version = version + 1, updated_at = now()
         WHERE id = ${id} AND version = ${version}
-        RETURNING id, response, completion, board_comment, craftsman_comment, version, updated_at`;
+        RETURNING id, response, completion, board_comment, craftsman_comment, preferred_days, version, updated_at`;
   }
 }
 
@@ -41,12 +41,19 @@ export function createStore(database: Database) {
   return {
     async list(): Promise<UnitStatus[]> {
       const units =
-        await database.sql<StoredUnit>`SELECT id, response, completion, board_comment, craftsman_comment, version, updated_at
+        await database.sql<StoredUnit>`SELECT id, response, completion, board_comment, craftsman_comment, preferred_days, version, updated_at
         FROM unit_status ORDER BY id`;
       return units.map(serializeUnit);
     },
     async update(id: string, field: UnitField, value: string, version: number) {
       const rows = await updateField(database, id, field, value, version);
+      return rows[0] ? serializeUnit(rows[0]) : null;
+    },
+    async setPreferredDays(id: string, days: string[], version: number) {
+      const rows =
+        await database.sql<StoredUnit>`UPDATE unit_status SET preferred_days = ${days}, version = version + 1, updated_at = now()
+        WHERE id = ${id} AND version = ${version}
+        RETURNING id, response, completion, board_comment, craftsman_comment, preferred_days, version, updated_at`;
       return rows[0] ? serializeUnit(rows[0]) : null;
     },
     async createSession(tokenHash: string, role: Role, credentialVersion: string, expires: Date) {
