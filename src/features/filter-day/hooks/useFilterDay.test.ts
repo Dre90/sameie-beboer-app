@@ -24,11 +24,12 @@ const overview: Overview = {
       completion: "pending",
       board_comment: "",
       craftsman_comment: "",
+      preferred_days: [],
       version: 0,
       updated_at: "2026-09-15T12:00:00Z",
     },
   ],
-  eventDate: null,
+  eventDates: [],
   fetchedAt: "2026-09-15T12:00:00Z",
 };
 

@@ -84,14 +84,14 @@ Lasting, lagring og konfliktvern er samlet i `src/features/filter-day/hooks/useF
 6. Publiser kun etter uttrykkelig godkjenning. Git-push til tilkoblet produksjonsgren kan utløse bygg. Lokal commit gjør ikke det. Ikke opprett nytt Netlify-prosjekt.
 7. Verifiser innlogging for begge roller, 47 leiligheter, lagring, konflikt, utlogging, reserveeksport og tilgangsstenging på den publiserte HTTPS-adressen før bruk.
 
-| Variabel                  | Verdi                                                                                                |
-| ------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `BOARD_PASSWORD_HASH`     | Scrypt-hash for styret, obligatorisk                                                                 |
-| `CRAFTSMAN_PASSWORD_HASH` | Annen scrypt-hash for håndverker                                                                     |
-| `CRAFTSMAN_ACCESS_UNTIL`  | ISO-tidspunkt med tidssone, for eksempel `2026-10-01T18:00:00+02:00`; eksemplet er ikke vedtatt dato |
-| `FILTER_EVENT_DATE`       | `YYYY-MM-DD`; datoen vises i kartet og eksporten                                                     |
+| Variabel                  | Verdi                                                                                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `BOARD_PASSWORD_HASH`     | Scrypt-hash for styret, obligatorisk                                                                                       |
+| `CRAFTSMAN_PASSWORD_HASH` | Annen scrypt-hash for håndverker                                                                                           |
+| `CRAFTSMAN_ACCESS_UNTIL`  | ISO-tidspunkt med tidssone, for eksempel `2026-10-01T18:00:00+02:00`; eksemplet er ikke vedtatt dato                       |
+| `FILTER_EVENT_DATES`      | Kommaseparerte `YYYY-MM-DD`, maks sju, f.eks. `2026-12-14,2026-12-15,2026-12-16`; vises i kartet, dagfilteret og eksporten |
 
-Manglende/utløpt håndverkerfrist stenger håndverkeren. Manglende styrehash stenger innlogging. Netlify injiserer databasetilkobling automatisk. Ingen hemmeligheter skal ha `VITE_`-prefiks. Miljøendringer i Functions krever ny deploy; bytte av passordhash ugyldiggjør eksisterende sesjoner ved neste API-kall i den nye deployen.
+`FILTER_EVENT_DATES` erstatter tidligere `FILTER_EVENT_DATE` og må settes i Netlify før deploy; uten datoer skjules ønsket dag og dagfilteret. `CRAFTSMAN_ACCESS_UNTIL` må dekke siste dag. Manglende/utløpt håndverkerfrist stenger håndverkeren. Manglende styrehash stenger innlogging. Netlify injiserer databasetilkobling automatisk. Ingen hemmeligheter skal ha `VITE_`-prefiks. Miljøendringer i Functions krever ny deploy; bytte av passordhash ugyldiggjør eksisterende sesjoner ved neste API-kall i den nye deployen.
 
 Deploy previews kan inneholde en kopi av produksjonsdata. Bruk separate testpassord, beskytt forhåndsvisninger og ikke del lenker ukritisk. Gamle deploy-adresser kan ha gamle miljøvariabler; begrens tilgangen og rydd gamle deployer ved passordrotasjon.
 
@@ -101,7 +101,8 @@ Deploy previews kan inneholde en kopi av produksjonsdata. Bruk separate testpass
 - Sesjoner lagres server-side med hash av tilfeldig token. Nettleseren får HttpOnly, Secure, SameSite=Strict-cookie, maksimalt syv dager. Håndverkerfrist sjekkes ved hvert API-kall. Ingen passord lagres i nettleseren.
 - Innlogging begrenses til ti forsøk per IP per 15 minutter, også vellykkede forsøk. Flere på samme nett deler grensen. API-et kontrollerer rolle, opprinnelse, JSON, tillatte statuser, kommentarlengde og versjon på serveren.
 - Oversikten hentes ved åpning, manuelt og etter lagring. Ingen polling eller frakoblet lagring. Ved versjonskonflikt eller usikkert lagringsresultat må fersk status hentes før neste endring.
-- Styret laster ned CSV-reserveoversikt før oppstart og ved avtalte pauser. Den inneholder tidspunkt og begge kommentarfeltene i egne kolonner (`KommentarStyret` og `BeskjedHåndverker`), og kan åpnes og skrives ut fra regneark. Eksporten er et øyeblikksbilde, ikke automatisk sikkerhetskopi eller gjenopprettingsformat.
+- Ønsket dag: styret krysser av én eller flere av dagene i `FILTER_EVENT_DATES` per leilighet (fra beboernes e-postsvar) og lagrer. Bare styret kan endre dette; serveren avviser andre roller. Håndverkeren ser ønsket dag på hver leilighet og kan velge «Vis dag» øverst: leiligheter som ikke ønsker valgt dag tones ned i kart og liste, men kan fortsatt åpnes. «Ikke valgt» viser leiligheter uten ønsket dag. Filteret starter på dagens dato hvis den er en av dagene, ellers «Alle».
+- Styret laster ned CSV-reserveoversikt før oppstart og ved avtalte pauser. Den inneholder tidspunkt og begge kommentarfeltene i egne kolonner (`KommentarStyret` og `BeskjedHåndverker`) og ønsket dag (`ØnsketDag`), og kan åpnes og skrives ut fra regneark. Eksporten er et øyeblikksbilde, ikke automatisk sikkerhetskopi eller gjenopprettingsformat.
 - Ved driftsstans: avtal én ansvarlig papir-/reserveoversikt. Ikke anta at nettverksfeil betyr at endringen ikke ble lagret. Hent status og avstem manuelt før registrering gjenopptas.
 - Følg Netlify-forbruk i kontrollpanelet og aktiver tilgjengelige varsler. Databasekjøring, trafikk og deployer kan bruke kreditter. Utsolgt kvote kan stoppe tjenesten; ikke stol på et gammelt prisestimat. Ingen betalt oppgradering uten godkjenning.
 

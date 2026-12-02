@@ -15,13 +15,16 @@ export type UnitStatus = {
   completion: CompletionKind;
   board_comment: string;
   craftsman_comment: string;
+  /** ISO dates (YYYY-MM-DD) the residents chose; empty means not chosen. */
+  preferred_days: string[];
   version: number;
   updated_at: string;
 };
 
 export type Overview = {
   units: UnitStatus[];
-  eventDate: string | null;
+  /** Days the residents could choose from, sorted ISO dates. */
+  eventDates: string[];
   fetchedAt: string;
 };
 
@@ -67,4 +70,33 @@ export function commentError(normalized: string): string | null {
     return "Teksten inneholder tegn som ikke kan lagres.";
   }
   return null;
+}
+
+export const MAX_EVENT_DATES = 7;
+
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isIsoDate(value: string) {
+  if (!isoDate.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+/** Parses FILTER_EVENT_DATES: comma-separated YYYY-MM-DD, deduplicated and sorted. */
+export function parseEventDates(raw: string) {
+  const dates = [...new Set(raw.split(",").map((part) => part.trim()))].filter(isIsoDate).sort();
+  return dates.slice(0, MAX_EVENT_DATES);
+}
+
+const weekdays = ["Søn", "Man", "Tir", "Ons", "Tor", "Fre", "Lør"];
+const months = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
+
+/** "2026-12-14" → "Man 14. des". Calculated in UTC so the weekday never shifts. */
+export function formatDay(iso: string) {
+  const date = new Date(`${iso}T00:00:00Z`);
+  return `${weekdays[date.getUTCDay()]} ${date.getUTCDate()}. ${months[date.getUTCMonth()]}`;
+}
+
+export function formatDays(days: readonly string[]) {
+  return days.map(formatDay).join(", ");
 }

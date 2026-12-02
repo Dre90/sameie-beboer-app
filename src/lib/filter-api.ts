@@ -24,4 +24,9 @@ export const filterApi = {
       method: "PATCH",
       body: JSON.stringify({ [field]: text, version: unit.version }),
     }),
+  setPreferredDays: (unit: UnitStatus, days: string[]) =>
+    apiRequest<{ unit: UnitStatus }>(`/api/units/${encodeURIComponent(unit.id)}/preferred_days`, {
+      method: "PATCH",
+      body: JSON.stringify({ preferred_days: days, version: unit.version }),
+    }),
 };

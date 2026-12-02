@@ -27,13 +27,17 @@ import {
 import { useAuth } from "@/features/auth";
 import { SiteMap, type UnitTone } from "@/features/map";
 import { UnitInfo } from "@/features/map/components/UnitInfo";
+import { DayFilterPicker } from "./components/DayFilter";
+import { PreferredDays } from "./components/PreferredDays";
 import { ResponseInstruction } from "./components/ResponseInstruction";
 import { UnitCommentEditor, UnitCommentNotice, ownCommentField } from "./components/UnitComments";
 import { useFilterDay } from "./hooks/useFilterDay";
+import { dimmedUnitIds, localIsoDate, resolveDayFilter } from "./lib/day-filter";
 import { filterApi } from "@/lib/filter-api";
 import { cn } from "@/lib/utils";
 import {
   completionLabels,
+  formatDay,
   responseKinds,
   responseLabels,
   type ResponseKind,
@@ -45,6 +49,10 @@ export function FilterDay() {
   const { overview, error, message, busy, stale, reload, save, setError, setMessage } =
     useFilterDay();
   const isBoard = state.status === "authenticated" && state.role === "board";
+  const [chosenDay, setChosenDay] = useState<string | null>(null);
+  const eventDates = overview?.eventDates ?? [];
+  const dayFilter = resolveDayFilter(chosenDay, eventDates, localIsoDate(new Date()));
+  const dimmed = overview ? dimmedUnitIds(overview.units, dayFilter) : undefined;
 
   const byId = new Map(overview?.units.map((unit) => [unit.id, unit]));
   const tones = new Map<string, UnitTone>(
@@ -66,10 +74,16 @@ export function FilterDay() {
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="font-heading text-xl font-medium">Filterbytte</h1>
             <span className="text-sm text-muted-foreground">Saksvik Øvre</span>
-            {overview?.eventDate && (
-              <time className="text-sm" dateTime={overview.eventDate}>
-                {overview.eventDate}
-              </time>
+            {eventDates.length > 0 && (
+              <span className="text-sm">
+                <time dateTime={eventDates[0]}>{formatDay(eventDates[0])}</time>
+                {eventDates.length > 1 && (
+                  <>
+                    {" – "}
+                    <time dateTime={eventDates.at(-1)}>{formatDay(eventDates.at(-1)!)}</time>
+                  </>
+                )}
+              </span>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -119,6 +133,14 @@ export function FilterDay() {
             <span>Sist hentet: {new Date(overview.fetchedAt).toLocaleString("nb-NO")}</span>
           </div>
         )}
+        {overview && (
+          <DayFilterPicker
+            eventDates={eventDates}
+            value={dayFilter}
+            matching={overview.units.length - (dimmed?.size ?? 0)}
+            onChange={setChosenDay}
+          />
+        )}
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-label="Tegnforklaring">
           {(["done", ...responseKinds] as const).map((tone) => (
             <li key={tone} className="flex items-center gap-1.5">
@@ -157,6 +179,7 @@ export function FilterDay() {
             className="absolute inset-0 overflow-hidden"
             unitTone={tones}
             commentedUnitIds={commentedUnitIds}
+            dimmedUnitIds={dimmed}
             renderUnitInfo={(unit) => {
               const status = byId.get(unit.id);
               return (
@@ -183,6 +206,14 @@ export function FilterDay() {
                   {status ? (
                     <>
                       <ResponseInstruction unit={status} />
+                      <PreferredDays
+                        key={`days:${status.id}`}
+                        unit={status}
+                        eventDates={eventDates}
+                        isBoard={isBoard}
+                        disabled={busy || stale}
+                        onSave={save}
+                      />
                       <UnitCommentNotice
                         key={`notice:${status.id}`}
                         unit={status}

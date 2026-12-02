@@ -10,6 +10,8 @@ type Props = {
   floor: 1 | 2 | 3;
   unitTone?: UnitToneMap;
   commentedUnitIds?: ReadonlySet<string>;
+  /** Units outside the active filter; drawn faded but still selectable. */
+  dimmedUnitIds?: ReadonlySet<string>;
 };
 
 const toneLabels: Record<UnitTone, string> = {
@@ -28,6 +30,7 @@ export function FloorPlan({
   floor,
   unitTone,
   commentedUnitIds,
+  dimmedUnitIds,
 }: Props) {
   return (
     <svg
@@ -62,6 +65,8 @@ export function FloorPlan({
         const tone = getTone(unitTone, id);
         const hasComment = commentedUnitIds?.has(id) ?? false;
         const commentNote = hasComment ? ", har kommentar" : "";
+        const isDimmed = dimmedUnitIds?.has(id) ?? false;
+        const dimNote = isDimmed ? ", ikke i valgt dag" : "";
         return (
           <g key={id}>
             <rect
@@ -73,7 +78,7 @@ export function FloorPlan({
               onClick={() => onSelect(id)}
               role="button"
               tabIndex={0}
-              aria-label={`Leilighet ${id}${isLargeUnit(id) ? ", stor leilighet" : ""}, ${toneLabels[tone]}${commentNote}`}
+              aria-label={`Leilighet ${id}${isLargeUnit(id) ? ", stor leilighet" : ""}, ${toneLabels[tone]}${commentNote}${dimNote}`}
               aria-pressed={isSelected}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
@@ -84,6 +89,8 @@ export function FloorPlan({
               data-selected={isSelected}
               data-townhouse={isTownhouse}
               data-tone={tone}
+              data-dimmed={isDimmed}
+              fillOpacity={isDimmed ? 0.25 : undefined}
               className={cn(
                 "cursor-pointer fill-secondary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[tone=done]:fill-map-done data-[tone=home]:fill-map-home data-[tone=consent]:fill-map-consent data-[tone=unanswered]:fill-[url(#map-unanswered-stripes)]",
                 tone === "self_service" && "fill-map-self-service",
@@ -94,7 +101,7 @@ export function FloorPlan({
               strokeWidth={isSelected ? 4 : 1.5}
               vectorEffect="non-scaling-stroke"
             >
-              <title>{`${id}: ${toneLabels[tone]}${commentNote}`}</title>
+              <title>{`${id}: ${toneLabels[tone]}${commentNote}${dimNote}`}</title>
             </rect>
             {hasComment && (
               <circle

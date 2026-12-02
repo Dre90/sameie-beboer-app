@@ -19,6 +19,8 @@ export type SiteMapProps = {
   unitTone?: UnitToneMap;
   /** Units that have a comment; they get a marker on the map and in the list. */
   commentedUnitIds?: ReadonlySet<string>;
+  /** Units outside the active filter; faded on the map and in the list. */
+  dimmedUnitIds?: ReadonlySet<string>;
   /** Override the contents of the right-side / bottom-sheet info panel. */
   renderUnitInfo?: (unit: Unit) => ReactNode;
   /** Override the outer container className. Defaults to a full-viewport layout. */
@@ -28,6 +30,7 @@ export type SiteMapProps = {
 export function SiteMap({
   unitTone,
   commentedUnitIds,
+  dimmedUnitIds,
   renderUnitInfo,
   className = "relative h-[calc(100dvh-4rem)] w-full overflow-hidden",
 }: SiteMapProps = {}) {
@@ -72,6 +75,7 @@ export function SiteMap({
           onSelect={handleSelect}
           currentFloor={floor}
           commentedUnitIds={commentedUnitIds}
+          dimmedUnitIds={dimmedUnitIds}
         />
       </aside>
 
@@ -89,6 +93,7 @@ export function SiteMap({
           onSelect={handleSelect}
           unitTone={unitTone}
           commentedUnitIds={commentedUnitIds}
+          dimmedUnitIds={dimmedUnitIds}
         />
       </div>
 
@@ -145,6 +150,7 @@ export function SiteMap({
               onSelect={handleSelect}
               currentFloor={floor}
               commentedUnitIds={commentedUnitIds}
+              dimmedUnitIds={dimmedUnitIds}
             />
           </div>
         </SheetContent>

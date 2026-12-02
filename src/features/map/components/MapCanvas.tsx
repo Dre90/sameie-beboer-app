@@ -22,6 +22,7 @@ export function MapCanvas({
   onSelect,
   unitTone,
   commentedUnitIds,
+  dimmedUnitIds,
 }: {
   geometry: UnitGeometry;
   floor: Floor;
@@ -29,6 +30,7 @@ export function MapCanvas({
   onSelect: (id: string) => void;
   unitTone?: UnitToneMap;
   commentedUnitIds?: ReadonlySet<string>;
+  dimmedUnitIds?: ReadonlySet<string>;
 }) {
   return (
     <div className="relative h-full w-full overflow-hidden bg-background">
@@ -51,6 +53,7 @@ export function MapCanvas({
               floor={floor}
               unitTone={unitTone}
               commentedUnitIds={commentedUnitIds}
+              dimmedUnitIds={dimmedUnitIds}
             />
           </TransformComponent>
         </WheelHandler>

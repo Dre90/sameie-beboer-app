@@ -14,6 +14,7 @@ const unit: UnitStatus = {
   completion: "pending",
   board_comment: "Hund i bur\nRing på først",
   craftsman_comment: "Ingen åpnet",
+  preferred_days: [],
   version: 4,
   updated_at: "2026-10-01T12:00:00Z",
 };
